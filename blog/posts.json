@@ -96,5 +96,13 @@
     "google_quality_passed": true,
     "eeat_score": 100,
     "seo_aeo_score": 8.81
+  },
+  {
+    "keyword": "UK road tolls guide",
+    "title": "UK Road Tolls Guide: Dart Charge, M6 Toll & Clean Air Zones",
+    "description": "UK toll roads and road charges explained: Dart Charge, M6 Toll, Mersey tunnels, London Congestion Charge and ULEZ, Clean Air Zones, rental cars and payment scams.",
+    "file": "uk-road-tolls-charges-payment-guide.html",
+    "date": "2026-12-20",
+    "archetype": "authority_guide"
   }
 ]
