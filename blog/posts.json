@@ -104,5 +104,19 @@
     "file": "uk-road-tolls-charges-payment-guide.html",
     "date": "2026-12-20",
     "archetype": "authority_guide"
+  },
+  {
+    "keyword": "how to skip ticket queues with a city pass",
+    "title": "How to Skip Ticket Queues with a City Pass | EasyPass",
+    "description": "Learn how to skip ticket queues with a city pass: what to book, where to enter, and how to fix common problems on the day of your visit in Europe.",
+    "file": "how-to-skip-ticket-queues-with-a-city-pass.html",
+    "date": "2026-12-21",
+    "archetype": "how_to",
+    "archetype_confidence": 0.97,
+    "risk_level": "low",
+    "requires_human_review": false,
+    "google_quality_passed": true,
+    "eeat_score": 100,
+    "seo_aeo_score": 9.7
   }
 ]
