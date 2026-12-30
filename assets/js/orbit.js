@@ -60,7 +60,7 @@ void main(){
 
   /* ---------- The ride: bottom right to top left ---------- */
   let S = [], len = 0, pos = 0, slow = 1, want = 1, stopped = calm, cw = 0, gapc = 0;
-  const cars = C.map((c, i) => { const b = document.createElement("button"); b.type = "button"; b.className = "car"; b.style.setProperty("--h", HUE[c.id]); b.setAttribute("aria-label", c === USA ? "Show US city tickets" : `Show the ${c.n} pass`); b.innerHTML = `<span class="shell"><img alt="" src="${c.img}"><b></b></span><i></i><i></i>`; b.querySelector("b").textContent = c.n; b.onclick = () => fly(c); b.onfocus = () => { if (b.matches(":focus-visible")) want = 0; }; b.onblur = () => want = 1; train.append(b); return b; });
+  const cars = C.map((c, i) => { const b = document.createElement("button"); b.type = "button"; b.className = "car"; b.style.setProperty("--h", HUE[c.id]); b.setAttribute("aria-label", c === USA ? "Show US city tickets" : `Show the ${c.n} pass`); b.innerHTML = `<span class="shell"><img alt="" src="${c.img.replace("w=800&h=560", "w=300&h=210")}"><b></b></span><i></i><i></i>`; b.querySelector("b").textContent = c.n; b.onclick = () => fly(c); b.onfocus = () => { if (b.matches(":focus-visible")) want = 0; }; b.onblur = () => want = 1; train.append(b); return b; });
   train.addEventListener("pointerover", e => { if (e.pointerType === "mouse") want = .12; }); train.addEventListener("pointerout", () => want = 1);
   const lay = () => {
     W = hero.clientWidth; H = hero.clientHeight; small = W < 820;
