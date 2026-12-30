@@ -11,7 +11,9 @@
   try { got = JSON.parse(localStorage.getItem("easypass-stamps") || "[]").filter(x => AT[x]); } catch (e) {}
 
   /* ---------- Earth ---------- */
-  const g = gl.getContext("webgl2", {alpha:false, antialias:false}); let U = null, ready = 0;
+  // "still" = this device draws WebGL in software or too slowly: the Earth then only redraws when it is spun or dragged.
+  // Help: https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/getContext#failifmajorperformancecaveat
+  const fast = gl.getContext("webgl2", {alpha:false, antialias:false, failIfMajorPerformanceCaveat:true}), g = fast || gl.getContext("webgl2", {alpha:false, antialias:false}); let U = null, ready = 0, still = calm || !fast, dirty = true, probed = still, drawn = 0;
   if (g) {
     const sh = (t, s) => { const o = g.createShader(t); g.shaderSource(o, s); g.compileShader(o); return o; };
     const P = g.createProgram();
@@ -42,7 +44,7 @@ void main(){
       g.useProgram(P); g.bindVertexArray(g.createVertexArray()); U = {}; for (const k of ["c","r","lon","lat","h","t","night","day"]) U[k] = g.getUniformLocation(P, k);
       ["night","day"].forEach((k, i) => { const tx = g.createTexture(); g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, tx); g.texImage2D(g.TEXTURE_2D, 0, g.RGB, 1, 1, 0, g.RGB, g.UNSIGNED_BYTE, new Uint8Array([4,10,26]));
         g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE); g.uniform1i(U[k], i);
-        const im = new Image(); im.onload = () => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, tx); g.texImage2D(g.TEXTURE_2D, 0, g.RGB, g.RGB, g.UNSIGNED_BYTE, im); ready++; hero.classList.toggle("lit", ready > 0); if (calm) frame(0); }; im.src = gl.dataset[k]; });
+        const im = new Image(); im.onload = () => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, tx); g.texImage2D(g.TEXTURE_2D, 0, g.RGB, g.RGB, g.UNSIGNED_BYTE, im); ready++; dirty = true; hero.classList.toggle("lit", ready > 0); if (calm) frame(0); }; im.src = innerWidth < 820 ? gl.dataset[k].replace(".webp", "-sm.webp") : gl.dataset[k]; });
     }
   }
   const ctx = over.getContext("2d"), rad = Math.PI / 180;
@@ -60,20 +62,27 @@ void main(){
 
   /* ---------- The ride: bottom right to top left ---------- */
   let S = [], len = 0, pos = 0, slow = 1, want = 1, stopped = calm, cw = 0, gapc = 0;
-  const cars = C.map((c, i) => { const b = document.createElement("button"); b.type = "button"; b.className = "car"; b.style.setProperty("--h", HUE[c.id]); b.setAttribute("aria-label", c === USA ? "Show US city tickets" : `Show the ${c.n} pass`); b.innerHTML = `<span class="shell"><img alt="" src="${c.img.replace("w=800&h=560", "w=300&h=210")}"><b></b></span><i></i><i></i>`; b.querySelector("b").textContent = c.n; b.onclick = () => fly(c); b.onfocus = () => { if (b.matches(":focus-visible")) want = 0; }; b.onblur = () => want = 1; train.append(b); return b; });
+  const cars = C.map((c, i) => { const b = document.createElement("button"); b.type = "button"; b.className = "car"; b.style.setProperty("--h", HUE[c.id]); b.setAttribute("aria-label", c === USA ? "Show USA city tickets" : `Show the ${c.n} pass`); b.innerHTML = `<span class="shell"><img alt="" src="${c.img.replace("w=800&h=560", "w=300&h=210")}"><b></b></span><i></i><i></i>`; b.querySelector("b").textContent = c.n; b.onclick = () => fly(c); b.onfocus = () => { if (b.matches(":focus-visible")) want = 0; }; b.onblur = () => want = 1; train.append(b); return b; });
   train.addEventListener("pointerover", e => { if (e.pointerType === "mouse") want = .12; }); train.addEventListener("pointerout", () => want = 1);
+  // N + 1 evenly spaced points along an "M C S" path. Same result as getPointAtLength, without hundreds of slow browser calls.
+  const even = (d, N) => {
+    const P = []; let c = [0, 0], h = c; const go = (a, b, e) => { for (let i = 1; i <= 120; i++) { const t = i / 120, u = 1 - t, f = k => u * u * u * c[k] + 3 * u * u * t * a[k] + 3 * u * t * t * b[k] + t * t * t * e[k]; P.push([f(0), f(1)]); } c = e; h = b; };
+    for (const [, k, v] of d.matchAll(/([MCS])([^MCS]+)/g)) { const n = v.trim().split(/[ ,]+/).map(Number), q = i => [n[i], n[i + 1]]; if (k === "M") { c = h = q(0); P.push(c); } else if (k === "C") go(q(0), q(2), q(4)); else go([2 * c[0] - h[0], 2 * c[1] - h[1]], q(0), q(2)); }
+    const L = [0]; for (let i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+    const all = L[L.length - 1], out = []; for (let i = 0, j = 1; i <= N; i++) { const s = all * i / N; while (j < L.length - 1 && L[j] < s) j++; const f = (s - L[j - 1]) / (L[j] - L[j - 1] || 1); out.push([P[j - 1][0] + (P[j][0] - P[j - 1][0]) * f, P[j - 1][1] + (P[j][1] - P[j - 1][1]) * f, 0]); }
+    return [out, all];
+  };
   const lay = () => {
     W = hero.clientWidth; H = hero.clientHeight; small = W < 820;
     E = small ? {x:W * .5, y:Math.min(H * .3, 270), r:Math.min(W * .43, 210)} : {x:W * .73, y:H * .43, r:Math.min(H * .375, W * .27)};
-    const dp = Math.min(devicePixelRatio || 1, small ? 2 : 1.6); for (const c of [gl, over]) { c.width = W * dp; c.height = H * dp; }
+    const dp = still ? 1 : Math.min(devicePixelRatio || 1, small ? 1.75 : 1.6); dirty = true; for (const c of [gl, over]) { c.width = W * dp; c.height = H * dp; }
     // On phones the ride finishes above the text; on wide screens it runs corner to corner.
     const top = small ? $(".words").offsetTop : H, R = small ? 50 : Math.min(H * .13, 112), T = small ? {x:W * .66, y:top - 34, sx:W * 1.2, sy:top - 6, ex:-W * .14, ey:120} : {x:W * .505, y:H * .6, sx:W * 1.06, sy:H * .95, ex:-W * .05, ey:H * .15};
     // K approximates a quarter circle; the loop is entered and left at its lowest point, travelling left.
     const K = R * .5523, y2 = T.y + (small ? 5 : 8), up = small ? .24 : .3, d = `M${T.sx} ${T.sy}C${T.sx - W * .2} ${T.sy} ${T.x + W * .2} ${T.y} ${T.x} ${T.y}`
       + `C${T.x - K} ${T.y} ${T.x - R} ${T.y - R + K} ${T.x - R} ${T.y - R}S${T.x - K} ${T.y - 2 * R} ${T.x} ${T.y - 2 * R}S${T.x + R} ${T.y - R - K} ${T.x + R} ${T.y - R}S${T.x + K} ${y2} ${T.x} ${y2}`
       + `C${T.x - W * .13} ${y2} ${T.x - W * .16} ${T.y - H * up} ${T.x - W * .29} ${T.y - H * up}S${T.ex + W * .14} ${T.ey} ${T.ex} ${T.ey}`;
-    track.setAttribute("viewBox", `0 0 ${W} ${H}`); const p = track.querySelector(".r1"); p.setAttribute("d", d); len = p.getTotalLength(); S = [];
-    const N = 700; for (let i = 0; i <= N; i++) { const q = p.getPointAtLength(len * i / N); S.push([q.x, q.y, 0]); }
+    track.setAttribute("viewBox", `0 0 ${W} ${H}`); const p = track.querySelector(".r1"); p.setAttribute("d", d); const N = 700; [S, len] = even(d, N);
     for (let i = 0; i <= N; i++) { const a = S[Math.max(0, i - 2)], b = S[Math.min(N, i + 2)]; S[i][2] = Math.atan2(b[1] - a[1], b[0] - a[0]); }
     const off = small ? 7 : 11; let r2 = "", ties = ""; S.forEach(([x, y, a], i) => { const nx = -Math.sin(a) * -off, ny = Math.cos(a) * -off; r2 += (i ? "L" : "M") + (x + nx).toFixed(1) + " " + (y + ny).toFixed(1); if (i % 6 === 0) ties += `M${x.toFixed(1)} ${y.toFixed(1)}L${(x + nx).toFixed(1)} ${(y + ny).toFixed(1)}`; });
     track.querySelector(".r2").setAttribute("d", r2); track.querySelector(".ties").setAttribute("d", ties);
@@ -91,15 +100,15 @@ void main(){
   const show = c => {
     sel = c; const q = s => pass.querySelector(s); pass.style.setProperty("--h", HUE[c.id]); q("img").src = c.img; q("strong").textContent = c.n; q("p").textContent = c.d; q(".cost").textContent = c.p; q(".buy").href = c.buy; q(".buy").textContent = c.cta || `Get the ${c.n} pass`; q("small").textContent = c.note || NOTE; q(".read").href = c.guide;
     const now = new Date(); q(".stamp").innerHTML = "<b></b><span></span>"; q(".stamp b").textContent = c.id.toUpperCase(); q(".stamp span").textContent = now.toLocaleDateString("en-GB", {day:"numeric", month:"short", year:"numeric"});
-    hero.classList.remove("open"); void pass.offsetWidth; hero.classList.add("open"); if (!got.includes(c.id)) got.push(c.id); try { localStorage.setItem("easypass-stamps", JSON.stringify(got)); } catch (e) {} book(); $("#said").textContent = `${c.n}${c === USA ? "" : " pass"}, ${c.p}. ${got.length} of ${C.length} stops stamped.`;
+    dirty = true; hero.classList.remove("open"); void pass.offsetWidth; hero.classList.add("open"); if (!got.includes(c.id)) got.push(c.id); try { localStorage.setItem("easypass-stamps", JSON.stringify(got)); } catch (e) {} book(); $("#said").textContent = `${c.n}${c === USA ? "" : " pass"}, ${c.p}. ${got.length} of ${C.length} stops stamped.`;
   };
   const fly = (c, turns = 0) => { hero.classList.remove("open"); sel = null; const a = lon, b = lat; let d = wrap(c.lon - lon) + 360 * turns; tw = {t:0, T:calm ? .01 : turns ? 2.7 : 1.15, a, b, d, e:c.lat - (small ? 2 : 6) - lat, c}; book(c); };
   const spin = dir => { const left = C.filter(c => !got.includes(c.id)), pool = left.length ? left : C.filter(c => c !== sel); fly(pool[Math.random() * pool.length | 0], dir || 1); };
   const pins = $(".pins"); C.forEach(c => { const l = document.createElement("li"), b = document.createElement("button"); b.type = "button"; b.textContent = c.id.toUpperCase(); b.dataset.id = c.id; b.style.setProperty("--h", HUE[c.id]); b.onclick = () => fly(c); l.append(b); pins.append(l); });
-  const book = n => { pins.querySelectorAll("button").forEach(b => { const c = C.find(c => c.id === b.dataset.id), y = got.includes(c.id); b.classList.toggle("got", y); b.setAttribute("aria-pressed", c === (n || sel)); b.setAttribute("aria-label", `${c.n}${y ? ", stamped" : ""}`); }); $(".tally").textContent = got.length ? `${got.length} of ${C.length} stamped` : "Collect all ten stamps"; };
+  const book = n => { pins.querySelectorAll("button").forEach(b => { const c = C.find(c => c.id === b.dataset.id), y = got.includes(c.id); b.classList.toggle("got", y); b.setAttribute("aria-pressed", c === (n || sel)); b.setAttribute("aria-label", `${c.id === "usa" ? "" : c.id.toUpperCase() + ", "}${c.n}${y ? ", stamped" : ""}`); }); $(".tally").textContent = got.length ? `${got.length} of ${C.length} stamped` : "Collect all ten stamps"; };
   $(".spin").onclick = () => spin(1);
   const stop = $(".halt"); stop.onclick = () => { stopped = !stopped; stop.textContent = stopped ? "Start the ride" : "Stop the ride"; if (!stopped && calm) requestAnimationFrame(loop); }; if (calm) stop.hidden = true;
-  $(".shut").onclick = () => { hero.classList.remove("open"); sel = null; book(); };
+  $(".shut").onclick = () => { dirty = true; hero.classList.remove("open"); sel = null; book(); };
 
   const globe = $(".grab");
   globe.addEventListener("pointerdown", e => { hold = {x:e.clientX, y:e.clientY, t:performance.now(), m:0}; vel = 0; tw = null; globe.setPointerCapture(e.pointerId); });
@@ -114,15 +123,18 @@ void main(){
   /* ---------- Loop ---------- */
   let last = 0, seen = true;
   const frame = t => {
-    if (U) { const k = gl.width / W; g.viewport(0, 0, gl.width, gl.height); g.uniform2f(U.c, E.x * k, E.y * k); g.uniform1f(U.r, E.r * k); g.uniform1f(U.lon, lon * rad); g.uniform1f(U.lat, lat * rad); g.uniform1f(U.h, gl.height); g.uniform1f(U.t, t / 1000); g.drawArrays(g.TRIANGLES, 0, 3); }
+    if (U) { const k = gl.width / W; g.viewport(0, 0, gl.width, gl.height); g.uniform2f(U.c, E.x * k, E.y * k); g.uniform1f(U.r, E.r * k); g.uniform1f(U.lon, lon * rad); g.uniform1f(U.lat, lat * rad); g.uniform1f(U.h, gl.height); g.uniform1f(U.t, t / 1000); g.drawArrays(g.TRIANGLES, 0, 3);
+      if (!probed && ready > 1) { probed = true; const s = performance.now(); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4)); if (performance.now() - s > 40) { still = true; lay(); } } }
     beams(t);
   };
   const loop = t => {
     if (!seen) { last = 0; return; }
     const dt = last ? Math.min(.05, (t - last) / 1000) : 0; last = t;
     if (tw) { tw.t += dt || (calm ? 1 : 0); const x = ease(Math.min(1, tw.t / tw.T)); lon = tw.a + tw.d * x; lat = tw.b + tw.e * x; if (tw.t >= tw.T) { const c = tw.c; lon = wrap(lon); tw = null; show(c); } }
-    else if (!hold && !sel && !calm) lon += dt * 2.2;
-    ride(dt); frame(t); requestAnimationFrame(loop);
+    else if (!hold && !sel && !still) lon += dt * 2.2;
+    ride(dt);
+    // The slow drift needs no more than 30 frames a second; spins and drags get every frame.
+    if (tw || hold || dirty || (!still && t - drawn > 30)) { if (!still || ready > 1 || !U) { dirty = false; drawn = t; frame(t); } } requestAnimationFrame(loop);
   };
   new IntersectionObserver(e => { const v = e[0].isIntersecting; if (v && !seen) { seen = true; requestAnimationFrame(loop); } else seen = v; }).observe(hero);
   new ResizeObserver(() => { if (hero.clientWidth !== W || hero.clientHeight !== H) lay(); }).observe(hero);
