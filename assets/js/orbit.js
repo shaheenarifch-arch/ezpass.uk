@@ -2,9 +2,11 @@
    Earth images: NASA Black Marble and Blue Marble. City data is read from the pass cards further down the page. */
 {
   const $ = s => document.querySelector(s), hero = $(".orbit"), gl = $("#earth"), over = $("#beams"), track = $("#track"), train = $(".train"), calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
-  const AT = {par:[48.86,2.35],lon:[51.51,-.13],rom:[41.9,12.5],bcn:[41.39,2.17],dxb:[25.2,55.27],ath:[37.98,23.73],flr:[43.77,11.26],vce:[45.44,12.33],yrk:[53.96,-1.08]};
-  const HUE = {par:"#ff7eb6",lon:"#ff5b3a",rom:"#4aa8ff",bcn:"#1fc9b7",dxb:"#c86bff",ath:"#7fe0d2",flr:"#ff8a3c",vce:"#35d49a",yrk:"#9db4ff"};
-  const C = Object.keys(AT).map(id => { const el = document.getElementById("pass-" + id), q = s => el.querySelector(s); return {id, n:q("h3").textContent, d:q(".city-name p").textContent, p:q(".price").textContent, buy:q(".btn-grad").href, guide:q(".city-guide").href, img:q("img").src, lat:AT[id][0], lon:AT[id][1]}; });
+  const AT = {usa:[40.71,-74.01],par:[48.86,2.35],lon:[51.51,-.13],rom:[41.9,12.5],bcn:[41.39,2.17],dxb:[25.2,55.27],ath:[37.98,23.73],flr:[43.77,11.26],vce:[45.44,12.33],yrk:[53.96,-1.08]};
+  const HUE = {usa:"#ff6b6b",par:"#ff7eb6",lon:"#ff5b3a",rom:"#4aa8ff",bcn:"#1fc9b7",dxb:"#c86bff",ath:"#7fe0d2",flr:"#ff8a3c",vce:"#35d49a",yrk:"#9db4ff"};
+  // The USA has no Turbopass, so its car opens our US site, Ticktes.online.
+  const USA = {id:"usa", n:"USA", d:"New York, Boston, Orlando, Chicago, Las Vegas & Los Angeles", p:"6 US city guides", buy:"https://ticktes.online/", cta:"See US city tickets", guide:"https://ticktes.online/new-york", note:"Opens Ticktes.online, our US tickets site.", img:"https://images.unsplash.com/photo-1485871981521-5b1fd3805eee?w=800&h=560&fit=crop&q=72&auto=format", lat:AT.usa[0], lon:AT.usa[1]};
+  const C = Object.keys(AT).map(id => { if (id === "usa") return USA; const el = document.getElementById("pass-" + id), q = s => el.querySelector(s); return {id, n:q("h3").textContent, d:q(".city-name p").textContent, p:q(".price").textContent, buy:q(".btn-grad").href, guide:q(".city-guide").href, img:q("img").src, lat:AT[id][0], lon:AT[id][1]}; });
   let W = 0, H = 0, small = false, E = {x:0,y:0,r:0}, lon = 20, lat = 34, sel = null, tw = null, vel = 0, hold = null, got = [];
   try { got = JSON.parse(localStorage.getItem("easypass-stamps") || "[]").filter(x => AT[x]); } catch (e) {}
 
@@ -58,7 +60,7 @@ void main(){
 
   /* ---------- The ride: bottom right to top left ---------- */
   let S = [], len = 0, pos = 0, slow = 1, want = 1, stopped = calm, cw = 0, gapc = 0;
-  const cars = C.map((c, i) => { const b = document.createElement("button"); b.type = "button"; b.className = "car"; b.style.setProperty("--h", HUE[c.id]); b.setAttribute("aria-label", `Show the ${c.n} pass`); b.innerHTML = `<span class="shell"><img alt="" src="${c.img}"><b></b></span><i></i><i></i>`; b.querySelector("b").textContent = c.n; b.onclick = () => fly(c); b.onfocus = () => { if (b.matches(":focus-visible")) want = 0; }; b.onblur = () => want = 1; train.append(b); return b; });
+  const cars = C.map((c, i) => { const b = document.createElement("button"); b.type = "button"; b.className = "car"; b.style.setProperty("--h", HUE[c.id]); b.setAttribute("aria-label", c === USA ? "Show US city tickets" : `Show the ${c.n} pass`); b.innerHTML = `<span class="shell"><img alt="" src="${c.img}"><b></b></span><i></i><i></i>`; b.querySelector("b").textContent = c.n; b.onclick = () => fly(c); b.onfocus = () => { if (b.matches(":focus-visible")) want = 0; }; b.onblur = () => want = 1; train.append(b); return b; });
   train.addEventListener("pointerover", e => { if (e.pointerType === "mouse") want = .12; }); train.addEventListener("pointerout", () => want = 1);
   const lay = () => {
     W = hero.clientWidth; H = hero.clientHeight; small = W < 820;
@@ -79,22 +81,22 @@ void main(){
   };
   const at = s => { const f = s / len * 700, i = Math.max(0, Math.min(699, f | 0)), k = Math.max(0, Math.min(1, f - i)), a = S[i], b = S[i + 1]; let da = b[2] - a[2]; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + da * k]; };
   const ride = dt => {
-    const total = len + gapc * 9 + 160; slow += (want - slow) * Math.min(1, dt * 5);
+    const total = len + gapc * C.length + 160; slow += (want - slow) * Math.min(1, dt * 5);
     if (!stopped) { const mid = at(Math.max(0, Math.min(len, pos - gapc * 4)))[1] / H; pos += dt * slow * (small ? 150 : 210) * (.42 + 1.35 * Math.pow(Math.max(0, mid), 1.4)); if (pos > total) pos = 0; }
     cars.forEach((b, i) => { const s = pos - i * gapc, off = s < 0 || s > len; b.style.visibility = off ? "hidden" : "visible"; if (off) return; const [x, y, a] = at(s); b.style.transform = `translate(${x}px,${y}px) rotate(${a - Math.PI}rad) translate(-50%,-100%)`; });
   };
 
   /* ---------- Choosing a city ---------- */
-  const pass = $(".card"), ease = x => 1 - Math.pow(1 - x, 4), wrap = d => ((d + 540) % 360 + 360) % 360 - 180;
+  const pass = $(".card"), NOTE = pass.querySelector("small").textContent, ease = x => 1 - Math.pow(1 - x, 4), wrap = d => ((d + 540) % 360 + 360) % 360 - 180;
   const show = c => {
-    sel = c; const q = s => pass.querySelector(s); pass.style.setProperty("--h", HUE[c.id]); q("img").src = c.img; q("strong").textContent = c.n; q("p").textContent = c.d; q(".cost").textContent = c.p; q(".buy").href = c.buy; q(".buy").textContent = `Get the ${c.n} pass`; q(".read").href = c.guide;
+    sel = c; const q = s => pass.querySelector(s); pass.style.setProperty("--h", HUE[c.id]); q("img").src = c.img; q("strong").textContent = c.n; q("p").textContent = c.d; q(".cost").textContent = c.p; q(".buy").href = c.buy; q(".buy").textContent = c.cta || `Get the ${c.n} pass`; q("small").textContent = c.note || NOTE; q(".read").href = c.guide;
     const now = new Date(); q(".stamp").innerHTML = "<b></b><span></span>"; q(".stamp b").textContent = c.id.toUpperCase(); q(".stamp span").textContent = now.toLocaleDateString("en-GB", {day:"numeric", month:"short", year:"numeric"});
-    hero.classList.remove("open"); void pass.offsetWidth; hero.classList.add("open"); if (!got.includes(c.id)) got.push(c.id); try { localStorage.setItem("easypass-stamps", JSON.stringify(got)); } catch (e) {} book(); $("#said").textContent = `${c.n} pass, ${c.p}. ${got.length} of 9 cities stamped.`;
+    hero.classList.remove("open"); void pass.offsetWidth; hero.classList.add("open"); if (!got.includes(c.id)) got.push(c.id); try { localStorage.setItem("easypass-stamps", JSON.stringify(got)); } catch (e) {} book(); $("#said").textContent = `${c.n}${c === USA ? "" : " pass"}, ${c.p}. ${got.length} of ${C.length} stops stamped.`;
   };
   const fly = (c, turns = 0) => { hero.classList.remove("open"); sel = null; const a = lon, b = lat; let d = wrap(c.lon - lon) + 360 * turns; tw = {t:0, T:calm ? .01 : turns ? 2.7 : 1.15, a, b, d, e:c.lat - (small ? 2 : 6) - lat, c}; book(c); };
   const spin = dir => { const left = C.filter(c => !got.includes(c.id)), pool = left.length ? left : C.filter(c => c !== sel); fly(pool[Math.random() * pool.length | 0], dir || 1); };
   const pins = $(".pins"); C.forEach(c => { const l = document.createElement("li"), b = document.createElement("button"); b.type = "button"; b.textContent = c.id.toUpperCase(); b.dataset.id = c.id; b.style.setProperty("--h", HUE[c.id]); b.onclick = () => fly(c); l.append(b); pins.append(l); });
-  const book = n => { pins.querySelectorAll("button").forEach(b => { const c = C.find(c => c.id === b.dataset.id), y = got.includes(c.id); b.classList.toggle("got", y); b.setAttribute("aria-pressed", c === (n || sel)); b.setAttribute("aria-label", `${c.n}${y ? ", stamped" : ""}`); }); $(".tally").textContent = got.length ? `${got.length} of 9 stamped` : "Collect all nine stamps"; };
+  const book = n => { pins.querySelectorAll("button").forEach(b => { const c = C.find(c => c.id === b.dataset.id), y = got.includes(c.id); b.classList.toggle("got", y); b.setAttribute("aria-pressed", c === (n || sel)); b.setAttribute("aria-label", `${c.n}${y ? ", stamped" : ""}`); }); $(".tally").textContent = got.length ? `${got.length} of ${C.length} stamped` : "Collect all ten stamps"; };
   $(".spin").onclick = () => spin(1);
   const stop = $(".halt"); stop.onclick = () => { stopped = !stopped; stop.textContent = stopped ? "Start the ride" : "Stop the ride"; if (!stopped && calm) requestAnimationFrame(loop); }; if (calm) stop.hidden = true;
   $(".shut").onclick = () => { hero.classList.remove("open"); sel = null; book(); };
