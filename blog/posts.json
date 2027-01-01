@@ -118,5 +118,19 @@
     "google_quality_passed": true,
     "eeat_score": 100,
     "seo_aeo_score": 9.7
+  },
+  {
+    "keyword": "is the york city pass worth it",
+    "title": "Is the York City Pass Worth It? A Decision Checklist",
+    "description": "Is the York City Pass worth it? Use this checklist to compare attractions, days and gate prices, and decide if a sightseeing pass suits your York trip.",
+    "file": "is-the-york-city-pass-worth-it.html",
+    "date": "2027-01-01",
+    "archetype": "checklist",
+    "archetype_confidence": 0.55,
+    "risk_level": "low",
+    "requires_human_review": false,
+    "google_quality_passed": true,
+    "eeat_score": 100,
+    "seo_aeo_score": 7.0
   }
 ]
